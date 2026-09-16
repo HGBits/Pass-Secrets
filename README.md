@@ -156,6 +156,8 @@ Todas as mensagens do pass-secrets ficam em arquivos-fonte simples, um por idiom
 
 Nenhuma dessas etapas exige conhecimento de bash. `tools/gen-i18n.py` só precisa de Python 3 (nenhuma dependência externa) e é a única ferramenta necessária pra ir do `.json` traduzido até o `secrets.bash` final.
 
+Você também pode usar o [weblate](https://hosted.weblate.org/engage/pass-secrets/) para ajudar a traduzir.
+
 ### Outras formas de contribuir
 
 * **Relatar bugs e comportamentos inesperados** — principalmente em contexto não-interativo (scripts, cron), fronteiras entre identidades aninhadas, e qualquer coisa que pareça um caso extremo não coberto.
