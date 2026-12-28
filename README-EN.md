@@ -14,6 +14,11 @@ install -Dm755 pass-secrets ~/.local/bin/pass-secrets
 
 Needs what `pass` needs: bash, gpg, git, tree and getopt.
 
+## Git is mandatory
+
+`init` creates the repository if there is none. Without one, no command writes,
+and a failed commit is an error.
+
 ## Obscured identities
 
 ```bash

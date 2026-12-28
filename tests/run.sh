@@ -30,7 +30,6 @@ check() {
 refuses() { ! "$@"; }
 
 "$P" init a@test >/dev/null
-"$P" git init >/dev/null 2>&1
 # Without commits, the checks on the git log would pass for the wrong reason.
 git -C "$PASSWORD_STORE_DIR" rev-parse -q --verify HEAD >/dev/null || { echo "FAIL setup: git cannot commit"; exit 1; }
 check "init --obscure" "$P" init --obscure -p HG a@test
@@ -96,5 +95,12 @@ check "deinit of used identity refused" refuses "$P" init -p HG ""
 "$P" init -p HG a@test b@test >/dev/null 2>&1
 check "re-init keeps marker" grep -qx '# obscure' "$PASSWORD_STORE_DIR/HG/.gpg-id"
 check "working tree clean" test -z "$(git -C "$PASSWORD_STORE_DIR" status --porcelain)"
+
+# git is mandatory
+printf '#!/bin/sh\nexit 1\n' > "$T/fail"; chmod +x "$T/fail"
+check "failed commit is an error" refuses env GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=true GIT_CONFIG_KEY_1=gpg.program GIT_CONFIG_VALUE_1="$T/fail" "$P" generate Web/falha
+mv "$PASSWORD_STORE_DIR/.git" "$T/git.bak"
+check "write refused without git" refuses "$P" generate Web/semgit
+check "nothing written without git" test ! -e "$PASSWORD_STORE_DIR/Web/semgit.gpg"
 
 exit $failed

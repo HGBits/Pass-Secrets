@@ -14,6 +14,11 @@ install -Dm755 pass-secrets ~/.local/bin/pass-secrets
 
 Depende do que o `pass` já usa: bash, gpg, git, tree e getopt.
 
+## Git obrigatório
+
+O `init` cria o repositório se ele não existir. Sem repositório, nenhum comando
+grava, e uma falha de commit é um erro.
+
 ## Identidades obscurecidas
 
 ```bash
