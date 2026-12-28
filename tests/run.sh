@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 # Self-contained tests: temporary GPG home and password store.
 cd "$(dirname "$0")/.." || exit 1
+export PYTHONDONTWRITEBYTECODE=1
 ROOT="$PWD"
 T="$(mktemp -d)"
 trap 'gpgconf --homedir "$T/gpg" --kill all; rm -rf "$T"' EXIT
 export GNUPGHOME="$T/gpg" PASSWORD_STORE_DIR="$T/store"
+# Nothing from the caller's setup may leak in: a global commit.gpgsign, for
+# one, makes every commit fail inside the temporary GPG home.
+export HOME="$T" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+for var in "${!PASSWORD_STORE_@}"; do
+	[[ $var == PASSWORD_STORE_DIR ]] || unset "$var"
+done
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
-unset PASSWORD_STORE_KEY PASSWORD_STORE_SIGNING_KEY
 mkdir -m 700 "$GNUPGHOME"
 for who in a b; do
 	gpg --quiet --batch --passphrase '' --quick-gen-key "$who@test" future-default default never 2>/dev/null
@@ -25,6 +31,8 @@ refuses() { ! "$@"; }
 
 "$P" init a@test >/dev/null
 "$P" git init >/dev/null 2>&1
+# Without commits, the checks on the git log would pass for the wrong reason.
+git -C "$PASSWORD_STORE_DIR" rev-parse -q --verify HEAD >/dev/null || { echo "FAIL setup: git cannot commit"; exit 1; }
 check "init --obscure" "$P" init --obscure -p HG a@test
 check "marker written" grep -qx '# obscure' "$PASSWORD_STORE_DIR/HG/.gpg-id"
 check "plain insert" bash -c "echo plainpw | '$P' insert -e Web/site"
@@ -35,7 +43,9 @@ entry="HG/$(entries HG)"
 check "codename hides the label" refuses grep -q Instagram <<<"$entry"
 check "service line stored" test "$(dec "$entry" | sed -n 2p)" = "service: Instagram"
 check "password length" test "$(dec "$entry" | head -n1 | tr -d '\n' | wc -c)" -eq 20
-check "label absent from git log" refuses grep -q Instagram <<<"$(git -C "$PASSWORD_STORE_DIR" log -p --format=%B | strings)"
+history="$(git -C "$PASSWORD_STORE_DIR" log -p --format=%B | strings)"
+check "entry was committed" grep -qF "$entry" <<<"$history"
+check "label absent from git log" refuses grep -q Instagram <<<"$history"
 check "label needs a terminal" refuses "$P" generate HG </dev/null
 check "literal new name refused" refuses "$P" generate HG/Netflix
 check "literal new name not created" test ! -e "$PASSWORD_STORE_DIR/HG/Netflix.gpg"
@@ -74,7 +84,9 @@ check "mv into obscured needs folder" refuses "$P" mv Web/site HG/nome
 moved="HG/Sites/$(entries HG/Sites)"
 check "mv into obscured renames" test ! -e "$PASSWORD_STORE_DIR/Web/site.gpg"
 check "mv into obscured labels" test "$(dec "$moved" | sed -n 2p)" = "service: site"
-check "move commit has no old name" refuses grep -qw site <<<"$(git -C "$PASSWORD_STORE_DIR" log -1 --format=%B)"
+message="$(git -C "$PASSWORD_STORE_DIR" log -1 --format=%B)"
+check "move was committed" grep -qF "$moved" <<<"$message"
+check "move commit has no old name" refuses grep -qw site <<<"$message"
 "$P" mv "$moved" HG/ >/dev/null 2>&1
 check "mv between folders keeps codename" test -f "$PASSWORD_STORE_DIR/HG/${moved##*/}.gpg"
 "$P" cp "HG/${moved##*/}" Web/restaurado >/dev/null 2>&1
