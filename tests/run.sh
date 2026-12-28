@@ -43,7 +43,7 @@ entry="HG/$(entries HG)"
 check "codename hides the label" refuses grep -q Instagram <<<"$entry"
 check "service line stored" test "$(dec "$entry" | sed -n 2p)" = "service: Instagram"
 check "password length" test "$(dec "$entry" | head -n1 | tr -d '\n' | wc -c)" -eq 20
-history="$(git -C "$PASSWORD_STORE_DIR" log -p --format=%B | strings)"
+history="$(git -C "$PASSWORD_STORE_DIR" log -p --no-textconv --format=%B | strings)"
 check "entry was committed" grep -qF "$entry" <<<"$history"
 check "label absent from git log" refuses grep -q Instagram <<<"$history"
 check "label needs a terminal" refuses "$P" generate HG </dev/null
